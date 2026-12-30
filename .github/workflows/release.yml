@@ -1,0 +1,123 @@
+# Builds the desktop app and attaches it to the GitHub release.
+# Publish a release with a new tag such as v0.1.0 to run it.
+# "Run workflow" on the Actions tab does a test build without a release.
+name: Release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Add Windows and Linux entries here later.
+          - name: macOS (Apple Silicon)
+            # Xcode 26 or later compiles the Icon Composer app icon.
+            os: macos-26
+            target: aarch64-apple-darwin
+            bundles: app,dmg
+            # No version in the name, so the "latest release" download link stays the same.
+            asset: SeekChart_aarch64.dmg
+            # The same build for the app's own updater.
+            updater_asset: SeekChart_aarch64.app.tar.gz
+            updater_platform: darwin-aarch64
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - run: npm ci
+      - run: npm test
+      - run: cargo test --manifest-path src-tauri/Cargo.toml --locked
+        # The Rust tests compile the app, which expects a frontend folder.
+        env:
+          TAURI_CONFIG: '{"build":{"frontendDist":null}}'
+
+      - name: Use the tag as the app version
+        if: github.event_name == 'release'
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: npm version "${TAG#v}" --no-git-tag-version --allow-same-version
+
+      # With the update key set, also sign an update package that installed apps can fetch.
+      - name: Build
+        id: build
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          UPDATER_PUBKEY: ${{ vars.UPDATER_PUBKEY }}
+        run: |
+          build=(npm run tauri build -- --target ${{ matrix.target }} --bundles ${{ matrix.bundles }})
+          if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ] && [ -n "$UPDATER_PUBKEY" ]; then
+            "${build[@]}" --config "$(jq -n --arg key "$UPDATER_PUBKEY" \
+              '{bundle: {createUpdaterArtifacts: true}, plugins: {updater: {pubkey: $key}}}')"
+            echo "updater=true" >> "$GITHUB_OUTPUT"
+          elif [ -z "$TAURI_SIGNING_PRIVATE_KEY$UPDATER_PUBKEY" ]; then
+            echo "::warning::No update key, so this build cannot update itself. See the README."
+            unset TAURI_SIGNING_PRIVATE_KEY TAURI_SIGNING_PRIVATE_KEY_PASSWORD
+            "${build[@]}"
+          else
+            echo "::error::Set both the TAURI_SIGNING_PRIVATE_KEY secret and the UPDATER_PUBKEY variable."
+            exit 1
+          fi
+
+      # Without it the icon silently stops following the macOS appearance.
+      - name: Check the app icon was compiled
+        if: runner.os == 'macOS'
+        run: test -f src-tauri/target/${{ matrix.target }}/release/bundle/macos/*.app/Contents/Resources/Assets.car
+
+      - name: Drop the version from the file name
+        run: mv src-tauri/target/${{ matrix.target }}/release/bundle/dmg/*.dmg src-tauri/target/${{ matrix.target }}/release/bundle/dmg/${{ matrix.asset }}
+
+      - name: Attach to the release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$TAG" src-tauri/target/${{ matrix.target }}/release/bundle/dmg/${{ matrix.asset }} --clobber
+
+      # latest.json tells installed apps what is newest. With more platforms, merge them
+      # into one file instead of letting each job overwrite it.
+      - name: Attach the update files
+        if: github.event_name == 'release' && steps.build.outputs.updater == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+          ASSET: ${{ matrix.updater_asset }}
+        run: |
+          cd src-tauri/target/${{ matrix.target }}/release/bundle/macos
+          cp *.app.tar.gz "$ASSET"
+          gh release upload "$TAG" "$ASSET" --clobber --repo "$GITHUB_REPOSITORY"
+          # The API address of the file, which app versions up to 0.1.x also read.
+          url=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq ".assets[] | select(.name == \"$ASSET\") | .url")
+          jq -n --arg version "${TAG#v}" --arg url "$url" --rawfile signature *.app.tar.gz.sig \
+            '{version: $version, platforms: {"${{ matrix.updater_platform }}": {signature: $signature, url: $url}}}' > latest.json
+          gh release upload "$TAG" latest.json --clobber --repo "$GITHUB_REPOSITORY"
+
+      - name: Keep the test build
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v7
+        with:
+          name: SeekChart-${{ matrix.target }}
+          path: src-tauri/target/${{ matrix.target }}/release/bundle/dmg/${{ matrix.asset }}
+          if-no-files-found: error

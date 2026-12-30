@@ -1,0 +1,108 @@
+{
+  "fill" : {
+    "automatic-gradient" : "extended-gray:1.00000,1.00000"
+  },
+  "groups" : [
+    {
+      "blur-material" : null,
+      "hidden" : false,
+      "layers" : [
+        {
+          "blend-mode-specializations" : [
+            {
+              "appearance" : "tinted",
+              "value" : "normal"
+            }
+          ],
+          "fill-specializations" : [
+            {
+              "value" : {
+                "linear-gradient" : [
+                  "display-p3:0.44946,0.28898,0.09791,1.00000",
+                  "display-p3:0.09248,0.04446,0.01339,1.00000"
+                ],
+                "orientation" : {
+                  "start" : {
+                    "x" : 0.9337886514176054,
+                    "y" : -0.08427818134080158
+                  },
+                  "stop" : {
+                    "x" : 0,
+                    "y" : 1
+                  }
+                }
+              }
+            },
+            {
+              "appearance" : "dark",
+              "value" : {
+                "linear-gradient" : [
+                  "display-p3:0.81737,0.82979,0.83828,1.00000",
+                  "display-p3:0.24303,0.23329,0.24230,1.00000"
+                ],
+                "orientation" : {
+                  "start" : {
+                    "x" : 0.7970795739445337,
+                    "y" : -0.11291353054437238
+                  },
+                  "stop" : {
+                    "x" : 0,
+                    "y" : 1.0948582180990725
+                  }
+                }
+              }
+            },
+            {
+              "appearance" : "tinted",
+              "value" : {
+                "linear-gradient" : [
+                  "display-p3:0.93957,0.97324,1.00000,0.71142",
+                  "display-p3:0.28600,0.26156,0.26907,0.75863"
+                ],
+                "orientation" : {
+                  "start" : {
+                    "x" : 0.9337886514176054,
+                    "y" : -0.08427818134080158
+                  },
+                  "stop" : {
+                    "x" : 0,
+                    "y" : 1
+                  }
+                }
+              }
+            }
+          ],
+          "glass" : true,
+          "hidden" : false,
+          "image-name" : "ls0wc01.svg",
+          "name" : "ls0wc01",
+          "position" : {
+            "scale" : 1.97,
+            "translation-in-points" : [
+              0,
+              0
+            ]
+          }
+        }
+      ],
+      "lighting" : "individual",
+      "refractivity" : {
+        "depth" : 0.01,
+        "enabled" : false,
+        "strength" : 0.5
+      },
+      "shadow" : {
+        "kind" : "neutral",
+        "opacity" : 0.5
+      },
+      "specular" : true,
+      "translucency" : {
+        "enabled" : false,
+        "value" : 0
+      }
+    }
+  ],
+  "supported-platforms" : {
+    "squares" : "shared"
+  }
+}
