@@ -1,11 +1,10 @@
 import { openUrl } from "@tauri-apps/plugin-opener"
 import { useEffect, useState } from "react"
 
-import { Section } from "@/components/settings/controls"
 import { Button } from "@/components/ui/button"
 import { api } from "@/lib/api"
 
-function Updates() {
+function Version() {
   const [configured, setConfigured] = useState<boolean | null>(null)
   const [version, setVersion] = useState<string | null>(null)
   const [message, setMessage] = useState("")
@@ -33,24 +32,25 @@ function Updates() {
   }, [])
 
   return (
-    <Section title="Updates">
-      <div className="flex flex-col items-start gap-2 py-3">
-        {configured === false && (
-          <p className="text-muted-foreground">This build cannot update itself. Install a signed release once.</p>
-        )}
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center gap-3">
+        <p>SeekChart v{__APP_VERSION__}</p>
         {configured &&
           (version ? (
-            <Button disabled={busy} onClick={() => void run(api.installUpdate)}>
+            <Button size="sm" disabled={busy} onClick={() => void run(api.installUpdate)}>
               {busy ? "Updating…" : "Update and restart"}
             </Button>
           ) : (
-            <Button variant="secondary" disabled={busy} onClick={() => void run(check)}>
+            <Button variant="secondary" size="sm" disabled={busy} onClick={() => void run(check)}>
               {busy ? "Checking…" : "Check for updates"}
             </Button>
           ))}
-        {message && <p role="status">{message}</p>}
       </div>
-    </Section>
+      {configured === false && (
+        <p className="text-muted-foreground">This build cannot update itself. Install a signed release once.</p>
+      )}
+      {message && <p role="status">{message}</p>}
+    </div>
   )
 }
 
@@ -58,8 +58,7 @@ function Updates() {
 export function AboutTab() {
   return (
     <div className="flex flex-col gap-3">
-      <p>SeekChart v{__APP_VERSION__}</p>
-      <Updates />
+      <Version />
       <p className="text-muted-foreground">
         Charts by TradingView Lightweight Charts™. Copyright © 2025 TradingView, Inc.
       </p>
